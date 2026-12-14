@@ -1,0 +1,97 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Patient {
+  id              String   @id @default(cuid())
+  mrn             String   @unique
+  name            String
+  ward            String
+  bed             String
+  attendingDoctor String   @default("Dr. A. Sharma")
+  admissionDate   DateTime @default(now())
+  indents         Indent[]
+}
+
+model Medication {
+  id          String          @id @default(cuid())
+  code        String          @unique
+  name        String
+  dosageForm  String
+  category    String          @default("General")
+  stockQty    Int
+  unitPrice   Float
+  isHighAlert Boolean         @default(false)
+  indentItems IndentItem[]
+  returns     ReturnRequest[]
+}
+
+model Indent {
+  id                  String          @id @default(cuid())
+  indentNumber        String          @unique
+  patientId           String
+  patient             Patient         @relation(fields: [patientId], references: [id])
+  prescribingDoctor   String
+  priority            String          @default("ROUTINE") // STAT | ROUTINE
+  status              String          @default("Submitted") // Submitted | Verified | Dispensed | Dispatched | Received at Ward
+  createdAt           DateTime        @default(now())
+  slaDeadline         DateTime
+  verifiedAt          DateTime?
+  dispensedAt         DateTime?
+  dispatchedAt        DateTime?
+  receivedAt          DateTime?
+  consolidatedGroupId String?
+  nurseName           String          @default("Nurse Priya Nair")
+  nurseSignatureHash  String
+  nurseSignatureData  String?
+  pharmacistId        String?
+  notes               String?
+  items               IndentItem[]
+  returns             ReturnRequest[]
+}
+
+model IndentItem {
+  id                 String     @id @default(cuid())
+  indentId           String
+  indent             Indent     @relation(fields: [indentId], references: [id], onDelete: Cascade)
+  medicationId       String
+  medication         Medication @relation(fields: [medicationId], references: [id])
+  qtyRequested       Int
+  qtyDispensed       Int        @default(0)
+  dosageInstructions String?
+}
+
+model ReturnRequest {
+  id           String     @id @default(cuid())
+  returnNumber String     @unique
+  indentId     String
+  indent       Indent     @relation(fields: [indentId], references: [id])
+  medicationId String
+  medication   Medication @relation(fields: [medicationId], references: [id])
+  qtyReturned  Int
+  reason       String     // Discharged | Dose Changed | Expired | Patient Refused | Therapy Stopped
+  status       String     @default("Pending") // Pending | Verified | Rejected
+  createdAt    DateTime   @default(now())
+  reconciledAt DateTime?
+  reconciledBy String?
+  creditAmount Float      @default(0)
+  notes        String?
+}
+
+model AuditLog {
+  id            String   @id @default(cuid())
+  entityType    String   // Indent | ReturnRequest | Medication | System
+  entityId      String
+  action        String
+  actorName     String
+  actorRole     String   // Ward Nurse | Pharmacist | Pharmacy Admin | System
+  timestamp     DateTime @default(now())
+  ipAddress     String   @default("10.24.18.42")
+  signatureHash String?
+  metadataJson  String
+}
